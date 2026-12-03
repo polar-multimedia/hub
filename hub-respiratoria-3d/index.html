@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1a1446">
+<title>Versión 3D · Hub Respiratoria · Ciclo 8</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap">
+<style>
+  html,body{height:100%;margin:0}
+  body{background:#1a1446;font-family:Manrope,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+  #gate{position:fixed;inset:0;z-index:99;background:#1a1446;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Manrope,system-ui,sans-serif}
+  #gate .g{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
+  #gate .g h1{margin:0;font-size:34px;line-height:.95;letter-spacing:-.04em;font-weight:800}
+  #gate .g p{margin:0;font-size:13px;font-weight:700;color:#c9c2e6;line-height:1.4}
+  #gate input{width:100%;border:0;border-radius:18px;background:#fff;color:#1a1446;font:inherit;font-size:22px;font-weight:800;letter-spacing:.06em;padding:16px 18px;outline:none;text-transform:uppercase;box-sizing:border-box}
+  #gate input.err{box-shadow:0 0 0 4px #e0288a}
+  #gate input:focus-visible{box-shadow:0 0 0 4px #ffd23f}
+  #gate button{font:inherit;border:0;text-align:center;border-radius:999px;min-height:54px;background:#e0288a;color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  #gate button:disabled{opacity:.5}
+  #gate .m{min-height:20px;font-size:12px;font-weight:800;color:#ffd23f}
+  #gate .lb{font-size:12px;font-weight:800;color:#c9c2e6;margin-bottom:-6px}
+  #gate input[type=password],#gate #pCode{letter-spacing:.5em;text-align:center;font-size:26px}
+  #gate .nota{background:rgba(255,210,63,.14);border:1.5px solid rgba(255,210,63,.5);border-radius:16px;padding:12px 14px;font-size:13px;font-weight:700;line-height:1.45;color:#fff4c7}
+  #gate .nota b{color:#ffd23f}
+  #gate .lnk{display:flex;justify-content:space-between;gap:10px}
+  #gate .ln{background:none;min-height:44px;font-size:13px;color:#ffb3d6;text-decoration:underline;text-underline-offset:3px;padding:0}
+  #gate [hidden]{display:none!important}
+  #gate .tag{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ffb3d6}
+</style>
+</head>
+<body>
+<div id="gate"><form class="g" id="f" autocomplete="off">
+<span class="tag">Hub Carnot · Línea Respiratoria · demo ciclo 8</span>
+<h1>Entra con tu ruta</h1>
+<p>Escribe tu ruta (MX-…). En el siguiente paso te pedimos tu PIN; si es tu primera vez, ahí lo creas.</p>
+<input id="c" placeholder="MX-… o RESP-XXXX-XXXX" inputmode="text" autocapitalize="characters" spellcheck="false" aria-label="Código de acceso" required>
+<button type="submit" id="b">Entrar al hub</button>
+<div class="m" id="m" role="status" aria-live="polite"></div>
+</form>
+<form class="g" id="p" autocomplete="off" hidden>
+<span class="tag" id="pTag">Hub Carnot · Línea Respiratoria</span>
+<h1 id="pH">Escribe tu PIN</h1>
+<p id="pP"></p>
+<div id="pCodeW" hidden><label class="lb" for="pCode">Código de 6 números que llegó a tu correo</label><input id="pCode" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="one-time-code" placeholder="••••••"></div>
+<label class="lb" for="pin1" id="pL1">Tu PIN de 4 números</label>
+<input id="pin1" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" autocomplete="off">
+<div id="pin2W" hidden><label class="lb" for="pin2">Escríbelo otra vez para confirmar</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" autocomplete="off"></div>
+<div class="nota" id="pNota" hidden><b>Memoriza tu PIN.</b> Es personal: no lo compartas ni se lo des a nadie, ni a tu gerente. Con tu ruta y este PIN entras al hub desde cualquier celular. Te llegará un correo de confirmación.</div>
+<button type="submit" id="pb">Entrar</button>
+<div class="lnk"><button type="button" class="ln" id="pOlv">Olvidé mi PIN</button><button type="button" class="ln" id="pBack">Cambiar de ruta</button></div>
+<div class="m" id="pm" role="status" aria-live="polite"></div>
+</form></div>
+<script>
+const KEYS=[{"h": "1e28cc99be", "s": "Mk0YV4ehlr5V2EqxFJ7PmQ==", "i": "c3CK6fdwgpZ0eaPd", "c": "SmQOdr+OxITUhTxV7xKUL+ucYbs9s8k5UXu1CE2hhYcEeMDtIHuSIwOcWuqHJdkNXeq7j+gi1wQTvadLaNLxZNrhmuvgBMeLn1tcHZ6SaPxxYxbW2Qf5qvtmdwwjyB3AU10bPwvBSrCNQmk7iCLeGArjhDo0cL7VBkQ="}], ITER=250000, IV='Qq61Mm1F50+MG132';
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unwrap(code){
+  const raw=new TextEncoder().encode(code.replace(/[^A-Za-z0-9]/g,'').toUpperCase());
+  const base=await crypto.subtle.importKey('raw',raw,'PBKDF2',false,['deriveKey']);
+  const hb=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hr-idx-'+code.replace(/[^A-Za-z0-9]/g,'').toUpperCase()));
+  const h=[...new Uint8Array(hb)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,10);
+  for(const k of KEYS.filter(k=>!k.h||k.h===h)){
+    const kek=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(k.s),iterations:ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    try{ const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(k.i)},kek,ub(k.c)); return JSON.parse(new TextDecoder().decode(p)); }catch(_){}
+  }
+  return null;
+}
+async function open(code,quiet){
+  const m=document.getElementById('m'), b=document.getElementById('b');
+  b.disabled=true; m.textContent='Verificando…';
+  const u=await unwrap(code);
+  if(!u){ b.disabled=false; m.textContent=quiet?'':'Esa ruta o código no es válido. Revísalo e inténtalo de nuevo.'; if(!quiet) document.getElementById('c').classList.add('err'); try{ if(quiet) localStorage.removeItem('hr_code'); }catch(_){} return; }
+  m.textContent='Abriendo el hub…';
+  try{ localStorage.setItem('hr_code',code); }catch(_){}
+  return launch(u);
+}
+async function launch(u){
+  const r=await fetch('app.enc',{cache:'no-store'}); const ct=ub((await r.text()).trim());
+  const key=await crypto.subtle.importKey('raw',ub(u.k),'AES-GCM',false,['decrypt']);
+  const html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(IV)},key,ct));
+  window.__HR_USER={n:u.n,r:u.r,ruta:u.ruta||'',ger:u.ger||'',gm:u.gm||'',dist:u.dist||''};
+  document.open(); document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"></head><body><script>window.__HR_USER='+JSON.stringify({n:u.n,r:u.r,ruta:u.ruta||'',ger:u.ger||'',gm:u.gm||'',dist:u.dist||''})+';window.__HR_K='+JSON.stringify(u.k)+'<\/script>'+html+'</body></html>'); document.close();
+}
+
+const AUTH='https://respiauth-srgxtypeiq-uc.a.run.app';
+async function call(data){ const r=await fetch(AUTH,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data})}); const j=await r.json().catch(()=>({})); if(j.error){ const e=new Error(j.error.message||'Error'); e.status=j.error.status; throw e; } return j.result; }
+const $=id=>document.getElementById(id);
+let RUTA='', MODO='entrar';
+function modo(m,info){ MODO=m; $('f').hidden=true; $('p').hidden=false; $('pm').textContent=''; ['pin1','pin2','pCode'].forEach(i=>$(i).value='');
+  const n=info&&info.nombre?', '+info.nombre:'';
+  $('pCodeW').hidden=m!=='cambiar'; $('pin2W').hidden=m==='entrar'; $('pNota').hidden=m==='entrar'; $('pOlv').hidden=m!=='entrar';
+  if(m==='crear'){ $('pH').textContent='Hola'+n+', crea tu PIN'; $('pP').textContent='Es la primera vez que entras con la ruta '+RUTA+'. Elige 4 números que recuerdes fácil; desde ahora entrarás con tu ruta y este PIN.'; $('pL1').textContent='Elige tu PIN de 4 números'; $('pb').textContent='Crear mi PIN y entrar'; }
+  else if(m==='cambiar'){ $('pH').textContent='Crea un PIN nuevo'; $('pP').textContent='Te mandamos un código de 6 números a '+(info&&info.correo||'tu correo')+'. Escríbelo y elige tu PIN nuevo.'; $('pL1').textContent='Tu PIN nuevo de 4 números'; $('pb').textContent='Guardar PIN y entrar'; }
+  else { $('pH').textContent='Hola'+n; $('pP').textContent='Escribe tu PIN de 4 números para entrar con la ruta '+RUTA+'.'; $('pL1').textContent='Tu PIN'; $('pb').textContent='Entrar'; }
+  setTimeout(()=>$(m==='cambiar'?'pCode':'pin1').focus(),50); }
+async function hIdx(code){ const hb=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hr-idx-'+code.replace(/[^A-Za-z0-9]/g,'').toUpperCase())); return [...new Uint8Array(hb)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,10); }
+async function porRuta(code){ const m=$('m'), b=$('b'); const h=await hIdx(code); if(KEYS.some(k=>k.h===h)) return open(code,false); b.disabled=true; m.textContent='Buscando tu ruta…';
+  try{ const r=await call({accion:'estado',ruta:code}); RUTA=code.toUpperCase().trim(); b.disabled=false; m.textContent=''; modo(r.tienePin?'entrar':'crear',r); }
+  catch(e){ b.disabled=false; if(e.status==='NOT_FOUND'){ m.textContent=''; return open(code,false); } m.textContent=e.message; $('c').classList.add('err'); } }
+function sesion(res){ try{ localStorage.setItem('hr_s',JSON.stringify({ruta:RUTA,k:res.k,u:res.u,t:Date.now()})); localStorage.removeItem('hr_code'); }catch(_){} }
+$('p').addEventListener('submit',async e=>{ e.preventDefault(); const pm=$('pm'), pb=$('pb'); const p1=$('pin1').value.trim(), p2=$('pin2').value.trim();
+  if(!/^\d{4}$/.test(p1)){ pm.textContent='El PIN son 4 números.'; return; }
+  if(MODO!=='entrar'&&p1!==p2){ pm.textContent='Los dos PIN no coinciden. Escríbelos otra vez.'; $('pin2').value=''; return; }
+  const data={accion:MODO,ruta:RUTA,pin:p1}; if(MODO==='cambiar'){ data.codigo=$('pCode').value.trim(); if(!/^\d{6}$/.test(data.codigo)){ pm.textContent='El código son 6 números.'; return; } }
+  pb.disabled=true; pm.textContent=MODO==='entrar'?'Verificando…':'Guardando tu PIN…';
+  try{ const res=await call(data); sesion(res); pm.textContent='Abriendo el hub…'; await launch({...res.u,k:res.k}); }
+  catch(err){ pb.disabled=false; pm.textContent=err.message||'No se pudo. Revisa tu conexión.'; if(MODO==='entrar') $('pin1').value=''; } });
+$('pOlv').addEventListener('click',async()=>{ const pm=$('pm'); pm.textContent='Enviando código a tu correo…';
+  try{ const r=await call({accion:'codigo',ruta:RUTA}); modo('cambiar',r); }catch(err){ pm.textContent=err.message; } });
+$('pBack').addEventListener('click',()=>{ $('p').hidden=true; $('f').hidden=false; $('m').textContent=''; $('c').focus(); });
+document.getElementById('f').addEventListener('submit',e=>{ e.preventDefault(); const v=document.getElementById('c').value; if(/^\s*mx-/i.test(v)){ porRuta(v.trim()); return; } open(v,false).catch(()=>{ document.getElementById('m').textContent='No se pudo abrir. Revisa tu conexión.'; document.getElementById('b').disabled=false; }); });
+try{ const ss=JSON.parse(localStorage.getItem('hr_s')||'null'); if(ss&&ss.k&&Date.now()-ss.t<45*864e5){ RUTA=ss.ruta; $('m').textContent='Abriendo el hub…'; launch({...ss.u,k:ss.k}).catch(()=>{ localStorage.removeItem('hr_s'); $('m').textContent=''; }); } else { const s=localStorage.getItem('hr_code'); if(s){ document.getElementById('c').value=s; open(s,true); } } }catch(_){}
+</script>
+</body>
+</html>
